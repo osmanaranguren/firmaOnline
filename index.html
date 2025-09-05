@@ -1,0 +1,465 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Formulario de Aceptación de Donación de Sangre</title>
+    <style>
+        /* CSS para diseño responsive */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f4;
+            color: #333;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #d32f2f; /* Rojo sangre para tema */
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        input[type="text"],
+        input[type="email"],
+        input[type="number"],
+        input[type="date"],
+        select,
+        textarea {
+            padding: 10px;
+            margin-top: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .signature-pad {
+            margin-top: 20px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background: #fff;
+            position: relative;
+        }
+
+        canvas {
+            width: 100%;
+            height: 200px;
+            touch-action: none; /* Para mejor experiencia en touch */
+        }
+
+        .buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .clear-btn {
+            background: #f44336;
+            color: white;
+        }
+
+        #submit {
+            background: #4caf50;
+            color: white;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        /* Responsive design */
+        @media (max-width: 600px) {
+            .container {
+                padding: 10px;
+            }
+
+            h1 {
+                font-size: 1.5em;
+            }
+
+            canvas {
+                height: 150px;
+            }
+        }
+
+        @media (min-width: 601px) and (max-width: 1024px) {
+            .container {
+                max-width: 90%;
+            }
+
+            canvas {
+                height: 180px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Formulario de Aceptación de Donación de Sangre</h1>
+        <form id="donationForm">
+            <label for="name">Nombre Completo del Paciente:</label>
+            <input type="text" id="name" required>
+
+            <label for="age">Edad:</label>
+            <input type="number" id="age" min="18" max="65" required>
+
+            <label for="email">Correo Electrónico:</label>
+            <input type="email" id="email" required>
+
+            <label for="phone">Teléfono:</label>
+            <input type="text" id="phone" required>
+
+            <label for="bloodType">Tipo de Sangre:</label>
+            <select id="bloodType" required>
+                <option value="">Seleccione</option>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+            </select>
+
+            <label for="lastDonation">Fecha de Última Donación (si aplica):</label>
+            <input type="date" id="lastDonation">
+
+            <label for="health">¿Tiene alguna condición de salud que deba reportar?</label>
+            <textarea id="health" rows="4"></textarea>
+
+            <label for="guardianName">Nombre del Encargado (si aplica):</label>
+            <input type="text" id="guardianName">
+
+            <label>Consentimiento:</label>
+            <p>Declaro que soy mayor de edad, estoy en buen estado de salud y acepto donar sangre voluntariamente.</p>
+            <input type="checkbox" id="consent" required> Acepto los términos.
+
+            <div class="signature-pad">
+                <label>Firma del Paciente:</label>
+                <canvas id="patientSignatureCanvas"></canvas>
+                <div class="buttons">
+                    <button type="button" id="clearPatient" class="clear-btn">Borrar Firma Paciente</button>
+                </div>
+            </div>
+
+            <div class="signature-pad">
+                <label>Firma del Encargado (si aplica):</label>
+                <canvas id="guardianSignatureCanvas"></canvas>
+                <div class="buttons">
+                    <button type="button" id="clearGuardian" class="clear-btn">Borrar Firma Encargado</button>
+                </div>
+            </div>
+
+            <button type="submit" id="submit">Enviar y Guardar como PDF</button>
+        </form>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        // JavaScript para manejar firmas en canvas
+        const patientCanvas = document.getElementById('patientSignatureCanvas');
+        const patientCtx = patientCanvas.getContext('2d');
+        const guardianCanvas = document.getElementById('guardianSignatureCanvas');
+        const guardianCtx = guardianCanvas.getContext('2d');
+        let drawing = false;
+        let prevX = 0;
+        let prevY = 0;
+        let activeCanvas = null;
+        let hasPatientSigned = false; // Bandera para rastrear si el paciente ha firmado
+        let hasGuardianSigned = false; // Bandera para rastrear si el encargado ha firmado
+
+        // Ajustar tamaño de los canvas
+        function resizeCanvases() {
+            patientCanvas.width = patientCanvas.offsetWidth;
+            patientCanvas.height = patientCanvas.offsetHeight;
+            guardianCanvas.width = guardianCanvas.offsetWidth;
+            guardianCanvas.height = guardianCanvas.offsetHeight;
+        }
+        resizeCanvases();
+        window.addEventListener('resize', resizeCanvases);
+
+        // Función para dibujar en el canvas activo
+        function draw(ctx, currX, currY) {
+            ctx.beginPath();
+            ctx.moveTo(prevX, prevY);
+            ctx.lineTo(currX, currY);
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.closePath();
+            prevX = currX;
+            prevY = currY;
+            if (ctx === patientCtx) {
+                hasPatientSigned = true; // Marcar que el paciente ha firmado
+            } else if (ctx === guardianCtx) {
+                hasGuardianSigned = true; // Marcar que el encargado ha firmado
+            }
+        }
+
+        // Configurar eventos para cada canvas
+        function setupCanvasEvents(canvas, ctx) {
+            canvas.addEventListener('mousedown', (e) => {
+                drawing = true;
+                activeCanvas = ctx;
+                prevX = e.offsetX;
+                prevY = e.offsetY;
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (drawing && activeCanvas === ctx) {
+                    draw(ctx, e.offsetX, e.offsetY);
+                }
+            });
+
+            canvas.addEventListener('mouseup', () => drawing = false);
+            canvas.addEventListener('mouseout', () => drawing = false);
+
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                activeCanvas = ctx;
+                const touch = e.touches[0];
+                const rect = canvas.getBoundingClientRect();
+                prevX = touch.clientX - rect.left;
+                prevY = touch.clientY - rect.top;
+                drawing = true;
+            });
+
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (drawing && activeCanvas === ctx) {
+                    const touch = e.touches[0];
+                    const rect = canvas.getBoundingClientRect();
+                    const currX = touch.clientX - rect.left;
+                    const currY = touch.clientY - rect.top;
+                    draw(ctx, currX, currY);
+                }
+            });
+
+            canvas.addEventListener('touchend', () => drawing = false);
+        }
+
+        setupCanvasEvents(patientCanvas, patientCtx);
+        setupCanvasEvents(guardianCanvas, guardianCtx);
+
+        // Borrar firmas
+        document.getElementById('clearPatient').addEventListener('click', () => {
+            patientCtx.clearRect(0, 0, patientCanvas.width, patientCanvas.height);
+            hasPatientSigned = false; // Resetear la bandera
+        });
+
+        document.getElementById('clearGuardian').addEventListener('click', () => {
+            guardianCtx.clearRect(0, 0, guardianCanvas.width, guardianCanvas.height);
+            hasGuardianSigned = false; // Resetear la bandera
+        });
+
+        // Manejar envío del formulario
+        document.getElementById('donationForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            // Verificar si el paciente ha firmado
+            if (!hasPatientSigned) {
+                alert('Por favor, firme como paciente.');
+                return;
+            }
+
+            // Verificar si el encargado proporcionó nombre pero no firma
+            const guardianName = document.getElementById('guardianName').value;
+            if (guardianName && !hasGuardianSigned) {
+                alert('Por favor, firme como encargado o deje el campo de nombre del encargado en blanco.');
+                return;
+            }
+
+            // Recopilar datos
+            const formData = {
+                name: document.getElementById('name').value,
+                age: document.getElementById('age').value,
+                email: document.getElementById('email').value,
+                phone: document.getElementById('phone').value,
+                bloodType: document.getElementById('bloodType').value,
+                lastDonation: document.getElementById('lastDonation').value,
+                health: document.getElementById('health').value,
+                guardianName: guardianName,
+                patientSignature: patientCanvas.toDataURL(),
+                guardianSignature: hasGuardianSigned ? guardianCanvas.toDataURL() : null
+            };
+
+            // Generar PDF con formato mejorado
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const margin = 15;
+            const pageWidth = doc.internal.pageSize.getWidth();
+            let y = margin;
+
+            // Encabezado
+            doc.setFontSize(18);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(200, 0, 0); // Rojo sangre
+            doc.text("Formulario de Aceptación de Donación de Sangre", pageWidth / 2, y, { align: "center" });
+            y += 10;
+
+            // Línea decorativa
+            doc.setLineWidth(0.5);
+            doc.setDrawColor(200, 0, 0);
+            doc.line(margin, y, pageWidth - margin, y);
+            y += 10;
+
+            // Información del donante
+            doc.setFontSize(14);
+            doc.setTextColor(0, 0, 0);
+            doc.setFont("helvetica", "bold");
+            doc.text("Información del Donante", margin, y);
+            y += 7;
+
+            doc.setFontSize(12);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Nombre Completo: ${formData.name}`, margin, y);
+            y += 7;
+            doc.text(`Edad: ${formData.age} años`, margin, y);
+            y += 7;
+            doc.text(`Correo Electrónico: ${formData.email}`, margin, y);
+            y += 7;
+            doc.text(`Teléfono: ${formData.phone}`, margin, y);
+            y += 7;
+            doc.text(`Tipo de Sangre: ${formData.bloodType}`, margin, y);
+            y += 7;
+            doc.text(`Fecha de Última Donación: ${formData.lastDonation || 'N/A'}`, margin, y);
+            y += 7;
+
+            // Condiciones de salud
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text("Condiciones de Salud", margin, y);
+            y += 7;
+
+            doc.setFontSize(12);
+            doc.setFont("helvetica", "normal");
+            const healthLines = doc.splitTextToSize(formData.health || 'Ninguna', pageWidth - 2 * margin);
+            doc.text(healthLines, margin, y);
+            y += (healthLines.length * 7) + 7;
+
+            // Información del encargado
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text("Información del Encargado", margin, y);
+            y += 7;
+
+            doc.setFontSize(12);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Nombre: ${formData.guardianName || 'N/A'}`, margin, y);
+            y += 10;
+
+            // Consentimiento
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text("Consentimiento", margin, y);
+            y += 7;
+
+            doc.setFontSize(12);
+            doc.setFont("helvetica", "normal");
+            doc.text("Declaro que soy mayor de edad, estoy en buen estado de salud y acepto donar sangre voluntariamente.", margin, y, { maxWidth: pageWidth - 2 * margin });
+            y += 14;
+
+            // Firmas
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text("Firmas", margin, y);
+            y += 7;
+
+            doc.setFontSize(12);
+            doc.setFont("helvetica", "normal");
+            doc.text("Firma del Paciente:", margin, y);
+            y += 5;
+            doc.addImage(formData.patientSignature, 'PNG', margin, y, 80, 40);
+            y += 45;
+
+            if (formData.guardianName && hasGuardianSigned) {
+                doc.text("Firma del Encargado:", margin, y);
+                y += 5;
+                doc.addImage(formData.guardianSignature, 'PNG', margin, y, 80, 40);
+                y += 45;
+            }
+
+            // Pie de página
+            const currentDate = new Date().toLocaleDateString('es-ES', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            doc.setFontSize(10);
+            doc.setTextColor(100, 100, 100);
+            doc.text(`Generado el ${currentDate}`, margin, doc.internal.pageSize.getHeight() - 10);
+            doc.text(`Página 1`, pageWidth - margin, doc.internal.pageSize.getHeight() - 10, { align: "right" });
+
+            // Guardar PDF
+            doc.save('formulario_donacion_sangre.pdf');
+
+            alert('Formulario guardado como PDF. Gracias por su donación.');
+            // En producción, podrías enviar los datos a un servidor aquí si es necesario
+        });
+    </script>
+</body>
+</html>
